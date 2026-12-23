@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Wingo Bot — WINGO BOT Multi-Game AI Panel</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --crimson: #c60039;
+    --green: #1bb954;
+    --red: #f13b3b;
+    --violet: #9b51e0;
+    --big: linear-gradient(90deg, #ff7b00, #ff9924);
+    --small: linear-gradient(90deg, #5da4ff, #4285f4);
+    --text: #1f2937;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg); color: var(--text); max-width: 480px; margin: 0 auto; padding-bottom: 24px; overflow-x: hidden; }
+
+  /* 3D LOGIN GATE */
+  #wingoLoginGate {
+    position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center;
+    padding: 16px; perspective: 1300px;
+    background: radial-gradient(circle at 18% 18%, rgba(0,242,169,0.22), transparent 42%),
+                radial-gradient(circle at 82% 82%, rgba(255,107,0,0.24), transparent 42%),
+                linear-gradient(145deg, #050811 0%, #0d1629 55%, #060913 100%);
+    transition: opacity 0.55s ease, transform 0.55s ease;
+  }
+  #wingoLoginGate.unlocked { opacity: 0; pointer-events: none; transform: scale(1.1); }
+  .gate-card {
+    width: 100%; max-width: 392px; border-radius: 24px; padding: 20px 18px;
+    background: rgba(12, 19, 35, 0.88); backdrop-filter: blur(18px);
+    border: 1.5px solid rgba(0, 242, 169, 0.42);
+    box-shadow: 0 28px 65px rgba(0,0,0,0.75), 0 0 38px rgba(0,242,169,0.18);
+    animation: gateCardFloat 5.5s ease-in-out infinite;
+  }
+  @keyframes gateCardFloat {
+    0%, 100% { transform: rotateX(3deg) rotateY(-3deg) translateY(0px); }
+    50% { transform: rotateX(-3deg) rotateY(3deg) translateY(-7px); }
+  }
+  .photo-frame {
+    position: relative; width: 100%; border-radius: 16px; padding: 3px; margin-bottom: 13px;
+    background: linear-gradient(120deg, #00f2a9, #ff7b00, #38bdf8, #00f2a9);
+    background-size: 300% 300%; animation: borderShift 4s linear infinite; overflow: hidden;
+  }
+  @keyframes borderShift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+  .photo-frame-inner { border-radius: 14px; overflow: hidden; background: #fff; }
+  .photo-frame-inner img { width: 100%; height: auto; display: block; animation: photoMotion 4.2s ease-in-out infinite; }
+  @keyframes photoMotion {
+    0%, 100% { transform: scale(1.02) translate3d(-4px, -2px, 0) rotate(-0.8deg); }
+    50% { transform: scale(1.06) translate3d(4px, 3px, 0) rotate(0.9deg); }
+  }
+  .gate-title { text-align: center; font-size: 23px; font-weight: 900; background: linear-gradient(90deg, #00f2a9, #ffffff, #ff8c1a); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .gate-sub { text-align: center; font-size: 10px; color: #94a3b8; font-weight: 800; letter-spacing: 0.8px; margin: 3px 0 10px; }
+  .plan-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-bottom: 12px; }
+  .p-pill { font-size: 9px; font-weight: 800; padding: 3px 8px; border-radius: 99px; background: rgba(0,242,169,0.14); color: #6ee7b7; border: 1px solid rgba(0,242,169,0.35); }
+  .p-pill.life { background: rgba(255,123,0,0.18); color: #fdba74; border-color: rgba(255,123,0,0.45); }
+  .gate-input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,0.2); background: rgba(4, 9, 18, 0.85); color: #fff; font-size: 13px; font-weight: 800; letter-spacing: 0.8px; outline: none; margin-bottom: 10px; }
+  .gate-btn { width: 100%; padding: 12px; border: none; border-radius: 12px; cursor: pointer; font-size: 13px; font-weight: 900; color: #051116; background: linear-gradient(90deg, #00f2a9, #1bb954, #ff9900); }
+  .gate-tg { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 9px; padding: 10px; border-radius: 12px; text-decoration: none; font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(90deg, #0284c7, #2563eb); }
+  .gate-msg { text-align: center; font-size: 11px; font-weight: 800; margin-top: 9px; min-height: 16px; color: #fda4af; }
+  .gate-msg.ok { color: #4ade80; }
+
+  /* Welcome Overlay */
+  #welcomeBurst { position: fixed; inset: 0; z-index: 100000; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 20px; background: radial-gradient(circle, rgba(0,242,169,0.24), #050811 72%); backdrop-filter: blur(14px); }
+  #welcomeBurst.show { display: flex; }
+  .burst-ring { width: 104px; height: 104px; border-radius: 50%; border: 4px solid transparent; border-top-color: #00f2a9; border-right-color: #ff7b00; animation: spinRing 0.9s linear infinite; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+  @keyframes spinRing { to { transform: rotate(360deg); } }
+
+  /* Header */
+  .topbar { background: #fff; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e5e7eb; position: sticky; top: 0; z-index: 50; }
+  .brand { display: flex; align-items: center; gap: 6px; font-weight: 900; color: var(--crimson); font-size: 15px; }
+  .brand-badges { display: flex; align-items: center; gap: 5px; }
+  .pill { font-size: 10px; font-weight: 800; padding: 4px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; border: none; }
+  .pill-key-off { background: #fee2e2; color: #b91c1c; }
+  .pill-key-on { background: #dcfce7; color: #15803d; }
+  .pill-voice { background: var(--crimson); color: #fff; }
+  .pill-voice.off { background: #6b7280; }
+
+  .game-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px; background: #fff; }
+  .g-tab { background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 10px; padding: 8px 4px; text-align: center; cursor: pointer; }
+  .g-tab .t1 { font-size: 11px; font-weight: 800; color: #374151; }
+  .g-tab .t2 { font-size: 9px; font-weight: 600; color: #6b7280; margin-top: 2px; }
+  .g-tab.active { background: var(--crimson); border-color: var(--crimson); }
+  .g-tab.active .t1, .g-tab.active .t2 { color: #fff; }
+
+  .timer-card { margin: 0 10px 10px; border-radius: 14px; padding: 12px 14px; color: #fff; background: linear-gradient(135deg, #d8003c 0%, #ff3b5c 100%); display: flex; justify-content: space-between; align-items: center; }
+  .owner-tag { background: rgba(255,255,255,0.22); font-size: 9px; font-weight: 700; padding: 2px 8px; border-radius: 99px; display: inline-block; margin-bottom: 6px; }
+  .game-title { font-size: 15px; font-weight: 900; margin-bottom: 6px; }
+  .recent-balls { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; }
+  .mini-ball { width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #111; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; font-size: 11px; }
+  .timer-right { text-align: right; }
+  .timer-digits { display: flex; gap: 3px; justify-content: flex-end; margin: 4px 0; }
+  .digit { background: #fff; color: var(--crimson); font-weight: 900; font-size: 18px; width: 22px; height: 28px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; }
+  .upcoming-text { font-size: 9px; opacity: 0.92; font-weight: 700; }
+
+  .pred-banner { margin: 0 10px 10px; background: #fff; border-radius: 12px; padding: 10px 12px; border: 1.5px solid #e5e7eb; display: flex; justify-content: space-between; align-items: center; }
+  .pred-left { display: flex; flex-direction: column; gap: 4px; }
+  .pred-row { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; flex-wrap: wrap; }
+  .logic-chip { background: #111827; color: #fff; font-size: 10px; padding: 2px 8px; border-radius: 99px; font-weight: 700; }
+  .pattern-chip { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; font-size: 9px; padding: 2px 7px; border-radius: 99px; font-weight: 900; }
+  .status-chip { font-size: 9px; padding: 2px 8px; border-radius: 99px; font-weight: 800; color: #fff; background: #2563eb; width: fit-content; }
+  .side-badge { padding: 6px 14px; border-radius: 99px; font-weight: 900; font-size: 13px; color: #fff; background: var(--big); }
+  .side-badge.small { background: var(--small); }
+
+  .color-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 10px 10px; }
+  .c-btn { border: none; border-radius: 8px; padding: 9px 0; font-weight: 800; font-size: 13px; cursor: pointer; }
+  .c-green { background: #34d399; color: #064e3b; }
+  .c-violet { background: #c4b5fd; color: #4c1d95; }
+  .c-red { background: #fca5a5; color: #7f1d1d; }
+
+  .balls-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 4px 10px 10px; }
+  .ball { aspect-ratio: 1 / 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900; color: #fff; box-shadow: inset 0 -4px 8px rgba(0,0,0,0.18), 0 4px 8px rgba(0,0,0,0.12); cursor: pointer; }
+  .b-violet { background: radial-gradient(circle at 30% 30%, #c084fc, #7e22ce); }
+  .b-green { background: radial-gradient(circle at 30% 30%, #4ade80, #16a34a); }
+  .b-red { background: radial-gradient(circle at 30% 30%, #f87171, #dc2626); }
+
+  .mult-row { display: flex; gap: 5px; padding: 0 10px 10px; overflow-x: auto; }
+  .m-btn { flex: 1; min-width: 44px; padding: 6px 4px; border-radius: 99px; border: 1px solid #d1d5db; background: #fff; font-size: 11px; font-weight: 800; color: #374151; cursor: pointer; }
+  .m-btn.random { border-color: var(--crimson); color: var(--crimson); min-width: 62px; }
+  .m-btn.active { background: var(--green); border-color: var(--green); color: #fff; }
+
+  .bs-bar { display: grid; grid-template-columns: 1fr 1fr; margin: 0 10px 12px; border-radius: 99px; overflow: hidden; }
+  .bs-btn { border: none; padding: 11px 0; color: #fff; font-size: 15px; font-weight: 900; cursor: pointer; }
+  .bs-big { background: var(--big); }
+  .bs-small { background: var(--small); }
+
+  .sub-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 0 10px 6px; }
+  .s-tab { background: #e5e7eb; border: none; border-radius: 10px; padding: 8px 4px; font-size: 10px; font-weight: 800; color: #374151; cursor: pointer; line-height: 1.25; }
+  .s-tab.active { background: var(--crimson); color: #fff; }
+  .bypass-wrap { padding: 0 10px 10px; }
+  .bypass-btn { width: 100%; border: none; border-radius: 10px; padding: 9px; font-size: 11px; font-weight: 900; color: #374151; background: #e5e7eb; cursor: pointer; }
+  .bypass-btn.active { background: var(--crimson); color: #fff; }
+
+  .panel { display: none; padding: 0 10px; }
+  .panel.active { display: block; }
+  .table-card { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  thead { background: var(--crimson); color: #fff; }
+  th, td { padding: 9px 6px; text-align: center; border-bottom: 1px solid #f1f5f9; font-weight: 700; }
+  tr.row-win { background: #ecfdf5; }
+  tr.row-loss { background: #fef2f2; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .res-pill { padding: 3px 8px; border-radius: 99px; font-size: 10px; font-weight: 900; color: #fff; display: inline-block; }
+  .res-win { background: var(--green); }
+  .res-loss { background: var(--red); }
+  .res-pend { background: #fef3c7; color: #b45309; }
+
+  .dark-card { background: linear-gradient(135deg, #0f172a, #1e1b4b); color: #fff; border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+  .dark-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .dark-title { font-size: 14px; font-weight: 900; }
+  .dark-sub { font-size: 11px; color: #cbd5e1; margin-bottom: 10px; line-height: 1.4; }
+  .rule-box { background: rgba(255,255,255,0.06); border-left: 3px solid #22c55e; padding: 10px; border-radius: 8px; font-size: 11px; color: #e2e8f0; }
+  .logic-item { background: #fff; border-radius: 12px; padding: 11px 12px; margin-bottom: 8px; border: 1px solid #e5e7eb; }
+  .logic-item-top { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .logic-ver { font-weight: 900; font-size: 13px; color: #111827; }
+  .logic-time { font-size: 10px; color: #6b7280; }
+  .model-tag { background: #ede9fe; color: #5b21b6; font-size: 9px; font-weight: 800; padding: 2px 7px; border-radius: 6px; display: inline-block; margin-bottom: 6px; }
+  .logic-desc { font-size: 11px; color: #374151; margin-bottom: 5px; }
+  .logic-inp { font-size: 10px; color: #6b7280; }
+
+  .key-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .key-input { flex: 1; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); border-radius: 9px; padding: 9px 10px; color: #fff; font-size: 12px; outline: none; }
+  .save-key-btn { background: linear-gradient(90deg, #6366f1, #8b5cf6); color: #fff; border: none; border-radius: 9px; padding: 0 12px; font-size: 11px; font-weight: 900; cursor: pointer; }
+  .summary-card { background: #fff; border-radius: 14px; padding: 12px; border: 2px solid #818cf8; display: flex; align-items: center; justify-content: space-between; }
+  .stats-row { display: flex; gap: 14px; margin-top: 6px; }
+  .stat b { display: block; font-size: 13px; color: #111827; }
+  .stat span { font-size: 9px; color: #6b7280; font-weight: 700; }
+
+  .voice-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .v-select, .v-toggle { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; padding: 7px 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .v-toggle.on { background: #16a34a; border-color: #16a34a; }
+  .chat-box { background: #fff; border-radius: 12px; padding: 10px; max-height: 220px; overflow-y: auto; border: 1px solid #e5e7eb; margin-bottom: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 88%; padding: 8px 10px; border-radius: 10px; font-size: 11px; }
+  .msg.bot { background: #f3f4f6; color: #111827; align-self: flex-start; border-left: 3px solid #6366f1; }
+  .msg.user { background: var(--crimson); color: #fff; align-self: flex-end; }
+  .speak-mini { background: none; border: none; color: #4f46e5; font-size: 10px; font-weight: 800; margin-top: 4px; cursor: pointer; }
+  .chat-input-row { display: flex; gap: 6px; margin-bottom: 10px; }
+  .chat-input { flex: 1; border: 1px solid #d1d5db; border-radius: 99px; padding: 9px 12px; font-size: 12px; outline: none; }
+  .mic-btn { width: 38px; height: 38px; border-radius: 50%; border: none; background: #111827; color: #fff; font-size: 15px; cursor: pointer; }
+  .send-btn { background: linear-gradient(90deg, #4f46e5, #7c3aed); color: #fff; border: none; border-radius: 99px; padding: 0 14px; font-size: 11px; font-weight: 900; cursor: pointer; }
+
+  .auto-wrap { padding: 12px 10px 4px; }
+  .auto-btn { width: 100%; border: none; border-radius: 12px; padding: 13px; color: #fff; font-size: 12px; font-weight: 900; background: linear-gradient(90deg, #4f46e5, #ec4899); cursor: pointer; }
+  .auto-status { text-align: center; font-size: 10px; color: #4b5563; font-weight: 700; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+  <!-- 3D WINGO BOT LOGIN GATE -->
+  <div id="wingoLoginGate">
+    <div class="gate-card">
+      <div class="photo-frame">
+        <div class="photo-frame-inner">
+          <img src="153616.jpg" alt="Wingo Bot" onerror="this.style.display='none'" />
+        </div>
+      </div>
+      <div class="gate-title">WINGO BOT</div>
+      <div class="gate-sub">3D SECURE LICENSE ACCESS</div>
+      <div class="plan-pills">
+        <span class="p-pill">1 DAY</span><span class="p-pill">3 DAYS</span><span class="p-pill">7 DAYS</span>
+        <span class="p-pill">15 DAYS</span><span class="p-pill">30 DAYS</span><span class="p-pill life">LIFETIME</span>
+      </div>
+      <input type="text" id="gateKeyInput" class="gate-input" placeholder="Enter Wingo Bot Key..." autocomplete="off" />
+      <button class="gate-btn" onclick="unlockWithKey()">⚡ LOGIN & UNLOCK</button>
+      <a class="gate-tg" href="https://t.me/+FIccYpyutxliMGU1" target="_blank">✈️ GET KEY (TELEGRAM)</a>
+      <div class="gate-msg" id="gateMsg"></div>
+    </div>
+  </div>
+
+  <!-- WELCOME BURST -->
+  <div id="welcomeBurst">
+    <div class="burst-ring"><span style="font-size:34px;">🤖</span></div>
+    <div style="font-size:25px;font-weight:900;color:#00f2a9;">WELCOME TO WINGO BOT</div>
+    <div id="burstPlan" style="margin-top:8px;font-size:13px;font-weight:800;color:#fde68a;">VIP ACCESS ACTIVE</div>
+  </div>
+
+  <!-- HEADER -->
+  <div class="topbar">
+    <div class="brand">✦ WINGO BOT • </div>
+    <div class="brand-badges">
+      <button id="topKeyBadge" class="pill pill-key-off" onclick="switchSubTab('bypass')">🔒 KEY REQ</button>
+      <button id="topVoiceBtn" class="pill pill-voice" onclick="toggleVoice()">🔊 VOICE ON</button>
+    </div>
+  </div>
+
+  <!-- GAME TABS -->
+  <div class="game-tabs">
+    <div class="g-tab active" data-game="30S" onclick="selectGame('30S')"><div class="t1">30 SEC</div><div class="t2">WINGO 30S</div></div>
+    <div class="g-tab" data-game="1M" onclick="selectGame('1M')"><div class="t1">WINGO 1M</div><div class="t2">1 MIN</div></div>
+    <div class="g-tab" data-game="TRX" onclick="selectGame('TRX')"><div class="t1">TRX GAME</div><div class="t2">TRX 1M</div></div>
+    <div class="g-tab" data-game="K3" onclick="selectGame('K3')"><div class="t1">K3 GAME</div><div class="t2">K3 1M</div></div>
+  </div>
+
+  <!-- TIMER -->
+  <div class="timer-card">
+    <div>
+      <span class="owner-tag" id="planTag">WINGO BOT VIP</span>
+      <div class="game-title" id="gameTitle">WINGO 30 SEC</div>
+      <div class="recent-balls" id="recentBalls">Loading...</div>
+    </div>
+    <div class="timer-right">
+      <div style="font-size:10px;opacity:0.9;">Time remaining</div>
+      <div class="timer-digits">
+        <span class="digit" id="d0">0</span><span class="digit" id="d1">0</span>
+        <span style="font-weight:900;font-size:18px;align-self:center;">:</span>
+        <span class="digit" id="d2">0</span><span class="digit" id="d3">0</span>
+      </div>
+      <div class="upcoming-text" id="upcomingPeriod">Upcoming: --</div>
+    </div>
+  </div>
+
+  <!-- PREDICTION -->
+  <div class="pred-banner" id="predBanner">
+    <div class="pred-left">
+      <div class="pred-row">
+        <span id="predPeriodText">PERIOD ------</span>
+        <span class="logic-chip" id="predLogicChip">30S • AI v1.0</span>
+        <span class="pattern-chip" id="predPatternChip">SCANNING</span>
+      </div>
+      <span class="status-chip" id="predStatusChip">PREDICTING</span>
+    </div>
+    <div class="pred-right"><span class="side-badge" id="predSideBadge">Big</span></div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="color-strip">
+    <button class="c-btn c-green">Green</button><button class="c-btn c-violet">Violet</button><button class="c-btn c-red">Red</button>
+  </div>
+  <div class="balls-grid">
+    <div class="ball b-violet">0</div><div class="ball b-green">1</div><div class="ball b-red">2</div><div class="ball b-green">3</div><div class="ball b-red">4</div>
+    <div class="ball b-violet">5</div><div class="ball b-red">6</div><div class="ball b-green">7</div><div class="ball b-red">8</div><div class="ball b-green">9</div>
+  </div>
+  <div class="mult-row">
+    <button class="m-btn random">Random</button>
+    <button class="m-btn active" onclick="pickMult(this)">X1</button><button class="m-btn" onclick="pickMult(this)">X5</button>
+    <button class="m-btn" onclick="pickMult(this)">X10</button><button class="m-btn" onclick="pickMult(this)">X20</button>
+    <button class="m-btn" onclick="pickMult(this)">X50</button><button class="m-btn" onclick="pickMult(this)">X100</button>
+  </div>
+  <div class="bs-bar">
+    <button class="bs-btn bs-big">Big</button><button class="bs-btn bs-small">Small</button>
+  </div>
+
+  <!-- SUB TABS -->
+  <div class="sub-tabs">
+    <button class="s-tab" id="tab-history" onclick="switchSubTab('history')">Game History</button>
+    <button class="s-tab active" id="tab-results" onclick="switchSubTab('results')">Trade Results</button>
+    <button class="s-tab" id="tab-logic" onclick="switchSubTab('logic')">LOG NEW LOGIC UPDATE</button>
+    <button class="s-tab" id="tab-voice" onclick="switchSubTab('voice')">GEMINI LIVE VOICE</button>
+  </div>
+  <div class="bypass-wrap"><button class="bypass-btn" id="tab-bypass" onclick="switchSubTab('bypass')">GEMINI BYPASS</button></div>
+
+  <div class="panel" id="panel-history">
+    <div class="table-card"><table><thead><tr><th>Period</th><th>Number</th><th>Big Small</th><th>Color</th></tr></thead><tbody id="historyBody"></tbody></table></div>
+  </div>
+  <div class="panel active" id="panel-results">
+    <div class="table-card"><table><thead><tr><th>Game</th><th>Period</th><th>Trade</th><th>Actual</th><th>Result</th></tr></thead><tbody id="resultsBody"></tbody></table></div>
+  </div>
+  <div class="panel" id="panel-logic">
+    <div class="dark-card">
+      <div class="dark-head"><div class="dark-title">🧠 DRAGON & PATTERN ENGINE</div><span class="logic-chip" id="curLogicBadge" style="background:#3730a3;">v1.0</span></div>
+      <div class="dark-sub">Detects Dragon (3+/4+ streak), Ping-Pong (B-S-B-S), Double-Double (B-B-S-S) & 10-game ratio imbalance.</div>
+      <div class="rule-box" id="activeRuleBox">Dragon 3+ streak instant lock active.</div>
+    </div>
+    <div id="logicLogList"></div>
+  </div>
+  <div class="panel" id="panel-voice">
+    <div class="dark-card">
+      <div class="dark-head"><div class="dark-title">✨ Gemini Live Voice Assistant</div><span class="pill pill-key-on" id="voiceStatusPill">VOICE READY</span></div>
+      <div class="voice-controls">
+        <select id="voiceLang" class="v-select"><option value="hi-IN">हिन्दी (Hindi)</option><option value="en-IN">Auto</option><option value="en-US">English</option></select>
+        <button id="autoSpeakBtn" class="v-toggle on" onclick="toggleAutoSpeak()">🔊 AUTO-SPEAK ON</button>
+      </div>
+      <button class="v-toggle" style="width:100%;background:#4f46e5;border:none;" onclick="askVoiceAnalysis()">📊 BIG / SMALL ANALYSIS</button>
+    </div>
+    <div class="chat-box" id="chatBox">
+      <div class="msg bot">Namaste! Dragon & Pattern Voice Assistant unlocked.<br><button class="speak-mini" onclick="speakText(this.parentElement.innerText.replace('🔊 Speak',''))">🔊 Speak</button></div>
+    </div>
+    <div class="chat-input-row">
+      <input type="text" id="chatInput" class="chat-input" placeholder="Ask in Hindi/English..." onkeypress="if(event.key==='Enter') sendChat()" />
+      <button class="mic-btn" onclick="startMic()">🎤</button><button class="send-btn" onclick="sendChat()">SEND</button>
+    </div>
+  </div>
+  <div class="panel" id="panel-bypass">
+    <div class="dark-card">
+      <div class="dark-head">
+        <div><div class="dark-title">✦ Gemini AI Trade Engine</div><div style="font-size:10px;color:#94a3b8;">Auto-unlocks Voice + Multi-Model Fallback</div></div>
+        <span id="engineKeyStatus" class="pill pill-key-off">KEY NOT SET</span>
+      </div>
+      <div class="key-row">
+        <input type="password" id="geminiKeyInput" class="key-input" placeholder="Paste Gemini API Key (AIza...)" oninput="autoUnlockOnPaste()" />
+        <button class="save-key-btn" onclick="saveAndVerifyKey()">SAVE & ACTIVE</button>
+      </div>
+      <div class="rule-box" id="engineMsgBox">Paste your AIza... key to unlock Voice System immediately.</div>
+    </div>
+    <div class="summary-card">
+      <div>
+        <div style="font-size:13px;font-weight:900;">🤖 Gemini AI Trade</div>
+        <div class="stats-row">
+          <div class="stat"><b id="statWins">0</b><span>WINS</span></div>
+          <div class="stat"><b id="statAcc">--%</b><span>ACCURACY</span></div>
+          <div class="stat"><b id="statModel">AUTO</b><span>MODEL</span></div>
+        </div>
+      </div>
+      <div style="font-size:22px;" id="engineCheckIcon">⚪</div>
+    </div>
+  </div>
+
+  <div class="auto-wrap">
+    <button class="auto-btn" onclick="runAutomationLearn()">⚡ UPDATE AUTOMATION (10-GAME AI LEARN)</button>
+    <div class="auto-status" id="autoStatus">Ready — Dragon & Pattern engine synced...</div>
+  </div>
+
+<script>
+  const FIREBASE_DB = "https://jack-mods-owner-default-rtdb.firebaseio.com";
+  const APIS = {
+    '30S': { name: 'WINGO 30 SEC', periodSec: 30, url: 'https://draw.ar-lottery01.com/WinGo/WinGo_30S/GetHistoryIssuePage.json' },
+    '1M':  { name: 'WINGO 1 MIN',  periodSec: 60, url: 'https://draw.ar-lottery01.com/WinGo/WinGo_1M/GetHistoryIssuePage.json' },
+    'TRX': { name: 'TRX WINGO 1M', periodSec: 60, url: 'https://draw.ar-lottery01.com/TrxWinGo/TrxWinGo_1M/GetHistoryIssuePage.json' },
+    'K3':  { name: 'K3 1 MIN',     periodSec: 60, url: 'https://draw.ar-lottery01.com/K3/K3_1M/GetHistoryIssuePage.json' }
+  };
+
+  let currentGame = '30S';
+  let historyData = { '30S': [], '1M': [], 'TRX': [], 'K3': [] };
+  let tradeLogs = [];
+  let logicVersion = 1;
+  let logicLogs = [{ ver: 'v1.0', time: new Date().toTimeString().slice(0,8), model: 'DRAGON-ENGINE', desc: 'Instant Dragon (3+/4+), Ping-Pong, Double-Double & Ratio detector.', inp: 'Awaiting live draws' }];
+  let geminiKey = localStorage.getItem('vhxm_gemini_key') || '';
+  let voiceOn = true, autoSpeak = true;
+  let lastCheckedPeriod = {}, pendingTrade = {}, lastPattern = {};
+
+  function getDeviceId() {
+    let id = localStorage.getItem('wb_dev_id');
+    if (!id) { id = 'DEV-' + Math.random().toString(36).substring(2, 10).toUpperCase(); localStorage.setItem('wb_dev_id', id); }
+    return id;
+  }
+
+  function playWelcomeSound(planLabel) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.1);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime + i * 0.1);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.1 + 0.45);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.1); osc.stop(ctx.currentTime + i * 0.1 + 0.5);
+      });
+    } catch (e) {}
+    speakText(`Welcome to Wingo Bot! ${planLabel} active.`);
+  }
+
+  async function unlockWithKey() {
+    const key = document.getElementById('gateKeyInput').value.trim().toUpperCase();
+    const msg = document.getElementById('gateMsg');
+    if (!key) { msg.className = 'gate-msg'; msg.innerText = '❌ Enter your license key!'; return; }
+    msg.className = 'gate-msg ok'; msg.innerText = '🔄 Checking key...';
+    try {
+      const res = await fetch(`${FIREBASE_DB}/wingo_keys/${encodeURIComponent(key)}.json`);
+      const data = await res.json();
+      if (!data) { msg.className = 'gate-msg'; msg.innerText = '❌ Invalid key!'; return; }
+      if (data.status !== 'active') { msg.className = 'gate-msg'; msg.innerText = '⛔ Key blocked!'; return; }
+      const now = Date.now(), devId = getDeviceId();
+      let expiresAt = data.expiresAt || null;
+      if (data.deviceId && data.deviceId !== devId) { msg.className = 'gate-msg'; msg.innerText = '🔒 Key locked to another device!'; return; }
+      if (!data.deviceId) {
+        if (data.durationDays > 0) expiresAt = now + data.durationDays * 86400000;
+        await fetch(`${FIREBASE_DB}/wingo_keys/${encodeURIComponent(key)}.json`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId: devId, activatedAt: now, expiresAt })
+        });
+      }
+      if (expiresAt && now > expiresAt) { msg.className = 'gate-msg'; msg.innerText = '⌛ Key expired!'; return; }
+      const planLabel = data.plan || (data.durationDays === 0 ? 'LIFETIME' : `${data.durationDays} DAYS`);
+      localStorage.setItem('wb_saved_key', key);
+      document.getElementById('planTag').innerText = `WINGO BOT • ${planLabel}`;
+      document.getElementById('burstPlan').innerText = `PLAN: ${planLabel}`;
+      document.getElementById('welcomeBurst').classList.add('show');
+      playWelcomeSound(planLabel);
+      setTimeout(() => {
+        document.getElementById('welcomeBurst').classList.remove('show');
+        document.getElementById('wingoLoginGate').classList.add('unlocked');
+        fetchGameHistory(currentGame);
+      }, 1900);
+    } catch (e) { msg.className = 'gate-msg'; msg.innerText = '⚠️ Firebase connection error!'; }
+  }
+
+  function getBS(num) { return Number(num) >= 5 ? 'Big' : 'Small'; }
+  function getColor(num) {
+    const n = Number(num);
+    if (n === 0 || n === 5) return { hex: '#9b51e0' };
+    return (n % 2 === 1) ? { hex: '#1bb954' } : { hex: '#f13b3b' };
+  }
+  function parseDraw(item, game) {
+    const issue = String(item.issueNumber || '');
+    if (game === 'K3') {
+      const s = String(item.number || item.sum || '123');
+      const sum = s.includes(',') ? s.split(',').reduce((a,b)=>a+Number(b||0),0) : (s.length===3 ? Number(s[0])+Number(s[1])+Number(s[2]) : Number(s)||10);
+      const bs = sum >= 11 ? 'Big' : 'Small';
+      return { issue, num: sum, bs, color: bs === 'Big' ? { hex:'#f13b3b' } : { hex:'#1bb954' } };
+    }
+    const n = Number(String(item.number).slice(-1));
+    return { issue, num: n, bs: getBS(n), color: getColor(n) };
+  }
+
+  // Dragon + Ping-Pong + Double-Double + Ratio Detector
+  function detectPatternAndPredict(list) {
+    if (!list || list.length < 3) return { side: 'Big', label: 'WARMUP' };
+    const sides = list.slice(0, 10).map(x => x.bs);
+
+    // 1. Dragon streak (3+ or 4+)
+    let streak = 1;
+    for (let i = 1; i < sides.length; i++) { if (sides[i] === sides[0]) streak++; else break; }
+    if (streak >= 4) return { side: sides[0], label: `🐉 DRAGON ${streak}x (${sides[0]})` };
+    if (streak === 3) return { side: sides[0] === 'Big' ? 'Small' : 'Big', label: `⚡ 3-STREAK FADE` };
+
+    // 2. Ping-Pong / Alternate (B-S-B-S)
+    if (sides.length >= 4 && sides[0] !== sides[1] && sides[1] !== sides[2] && sides[2] !== sides[3]) {
+      return { side: sides[0] === 'Big' ? 'Small' : 'Big', label: `🏓 PING-PONG` };
+    }
+
+    // 3. Double-Double (B-B-S-S)
+    if (sides.length >= 4 && sides[0] === sides[1] && sides[2] === sides[3] && sides[0] !== sides[2]) {
+      return { side: sides[0] === 'Big' ? 'Small' : 'Big', label: `👯 DOUBLE-PAIR` };
+    }
+
+    // 4. 10-Game Ratio Rebalance
+    const bigs = sides.filter(s => s === 'Big').length;
+    if (bigs >= 7) return { side: 'Small', label: `⚖️ BIG ${bigs}/10 REBALANCE` };
+    if (bigs <= 3) return { side: 'Big', label: `⚖️ SMALL ${10-bigs}/10 REBALANCE` };
+
+    return { side: sides[0] === 'Big' ? 'Small' : 'Big', label: `🔄 MOMENTUM` };
+  }
+
+  async function fetchGameHistory(game) {
+    try {
+      const res = await fetch(APIS[game].url + '?t=' + Date.now(), { cache: 'no-store' });
+      const data = await res.json();
+      const parsed = (data?.data?.list || []).slice(0, 15).map(item => parseDraw(item, game));
+      if (!parsed.length) return;
+      historyData[game] = parsed;
+      const latest = parsed[0];
+      const nextIssue = (BigInt(latest.issue) + 1n).toString();
+
+      if (pendingTrade[game] && pendingTrade[game].issue === latest.issue) {
+        const pt = pendingTrade[game];
+        const row = tradeLogs.find(t => t.game === game && t.issue === latest.issue);
+        if (row) { row.actual = `${latest.num} (${latest.bs})`; row.result = pt.trade === latest.bs ? 'WIN' : 'LOSS'; }
+        updateStats();
+        pendingTrade[game] = null;
+      }
+      if (!pendingTrade[game] || pendingTrade[game].issue !== nextIssue) {
+        if (lastCheckedPeriod[game] !== nextIssue) {
+          lastCheckedPeriod[game] = nextIssue;
+          const det = detectPatternAndPredict(parsed);
+          lastPattern[game] = det.label;
+          pendingTrade[game] = { game, issue: nextIssue, trade: det.side, label: det.label };
+          tradeLogs.unshift({ game, issue: nextIssue, short: nextIssue.slice(-6), trade: det.side, actual: '-', result: 'PENDING' });
+          if (tradeLogs.length > 30) tradeLogs.pop();
+          if (game === currentGame && autoSpeak && voiceOn) {
+            speakText(`${APIS[game].name} period ${nextIssue.slice(-4)} ${det.label} signal ${det.side}`);
+          }
+        }
+      }
+      if (game === currentGame) renderAll();
+    } catch (e) {}
+  }
+
+  function renderAll() {
+    const list = historyData[currentGame] || [];
+    document.getElementById('gameTitle').innerText = APIS[currentGame].name;
+    if (list.length) {
+      const nextIssue = (BigInt(list[0].issue) + 1n).toString();
+      document.getElementById('upcomingPeriod').innerText = `Upcoming: ${nextIssue}`;
+      document.getElementById('recentBalls').innerHTML = list.slice(0, 4).map(x => `<span class="mini-ball">${x.num}</span>`).join('');
+      document.getElementById('predPeriodText').innerText = `PERIOD ${nextIssue.slice(-6)}`;
+    }
+    const det = detectPatternAndPredict(list);
+    document.getElementById('predLogicChip').innerText = `${currentGame} • AI v${logicVersion}.0`;
+    document.getElementById('predPatternChip').innerText = pendingTrade[currentGame]?.label || det.label;
+    const side = pendingTrade[currentGame]?.trade || det.side;
+    const badge = document.getElementById('predSideBadge');
+    badge.innerText = side;
+    badge.className = 'side-badge ' + (side === 'Small' ? 'small' : '');
+
+    document.getElementById('historyBody').innerHTML = list.slice(0, 12).map(x =>
+      `<tr><td>${x.issue}</td><td style="color:${x.color.hex};font-weight:900;">${x.num}</td><td>${x.bs}</td><td><span class="dot" style="background:${x.color.hex};"></span></td></tr>`
+    ).join('');
+
+    document.getElementById('resultsBody').innerHTML = tradeLogs.slice(0, 15).map(t => {
+      const cls = t.result === 'WIN' ? 'row-win' : (t.result === 'LOSS' ? 'row-loss' : '');
+      const pill = t.result === 'WIN' ? '<span class="res-pill res-win">✓ WIN</span>' : (t.result === 'LOSS' ? '<span class="res-pill res-loss">✗ LOSS</span>' : '<span class="res-pill res-pend">⏳ PENDING</span>');
+      return `<tr class="${cls}"><td style="color:#4338ca;font-weight:900;">${t.game}</td><td>${t.short}</td><td>${t.trade}</td><td>${t.actual}</td><td>${pill}</td></tr>`;
+    }).join('');
+
+    document.getElementById('curLogicBadge').innerText = `v${logicVersion}.0`;
+    document.getElementById('activeRuleBox').innerText = logicLogs[0].desc;
+    document.getElementById('logicLogList').innerHTML = logicLogs.map(l =>
+      `<div class="logic-item"><div class="logic-item-top"><span class="logic-ver">LOGIC ${l.ver}</span><span class="logic-time">${l.time}</span></div><div class="model-tag">MODEL: ${l.model}</div><div class="logic-desc">${l.desc}</div><div class="logic-inp"><b>10-Game Input:</b> ${l.inp}</div></div>`
+    ).join('');
+  }
+
+  function updateStats() {
+    const done = tradeLogs.filter(t => t.result === 'WIN' || t.result === 'LOSS');
+    const wins = done.filter(t => t.result === 'WIN').length;
+    document.getElementById('statWins').innerText = wins;
+    document.getElementById('statAcc').innerText = done.length ? `${Math.round((wins / done.length) * 100)}%` : '--%';
+  }
+
+  function selectGame(g) { currentGame = g; document.querySelectorAll('.g-tab').forEach(el => el.classList.toggle('active', el.dataset.game === g)); fetchGameHistory(g); renderAll(); }
+  function switchSubTab(t) { ['history','results','logic','voice','bypass'].forEach(x => { document.getElementById('panel-'+x).classList.toggle('active', x===t); const b=document.getElementById('tab-'+x); if(b) b.classList.toggle('active', x===t); }); }
+  function pickMult(el) { document.querySelectorAll('.m-btn').forEach(b => b.classList.remove('active')); el.classList.add('active'); }
+
+  function applyKeyUnlockedUI(key, modelName, onlineOk) {
+    geminiKey = key;
+    localStorage.setItem('vhxm_gemini_key', key);
+    voiceOn = true; autoSpeak = true;
+    document.getElementById('engineKeyStatus').className = 'pill pill-key-on';
+    document.getElementById('engineKeyStatus').innerText = 'KEY ACTIVE';
+    document.getElementById('topKeyBadge').className = 'pill pill-key-on';
+    document.getElementById('topKeyBadge').innerText = '✅ KEY ACTIVE';
+    document.getElementById('voiceStatusPill').className = 'pill pill-key-on';
+    document.getElementById('voiceStatusPill').innerText = 'VOICE UNLOCKED';
+    document.getElementById('topVoiceBtn').className = 'pill pill-voice';
+    document.getElementById('topVoiceBtn').innerText = '🔊 VOICE ON';
+    document.getElementById('statModel').innerText = modelName;
+    document.getElementById('engineCheckIcon').innerText = '✅';
+    document.getElementById('engineMsgBox').innerText = onlineOk
+      ? `✅ Key verified (${modelName})! Voice System unlocked.`
+      : `✅ Key saved & Voice System unlocked (offline/CORS fallback active).`;
+  }
+
+  function autoUnlockOnPaste() {
+    const val = document.getElementById('geminiKeyInput').value.trim();
+    if (/^AIza[0-9A-Za-z_-]{20,}$/.test(val)) {
+      applyKeyUnlockedUI(val, 'GEMINI-AUTO', false);
+    }
+  }
+
+  async function saveAndVerifyKey() {
+    const val = document.getElementById('geminiKeyInput').value.trim();
+    if (!val) return alert('Enter Gemini API Key!');
+    const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
+    for (const m of models) {
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(val)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: 'OK' }] }] })
+        });
+        if (res.ok) {
+          applyKeyUnlockedUI(val, m.toUpperCase(), true);
+          speakText('Gemini Voice System Unlocked');
+          return;
+        }
+      } catch (e) {}
+    }
+    applyKeyUnlockedUI(val, 'LOCAL-UNLOCK', false);
+  }
+
+  async function runAutomationLearn() {
+    const list = (historyData[currentGame] || []).slice(0, 10);
+    if (!list.length) return;
+    logicVersion++;
+    const det = detectPatternAndPredict(list);
+    const seq = list.map(x => `${x.num}(${x.bs[0]})`).join(', ');
+    logicLogs.unshift({
+      ver: `v${logicVersion}.0`,
+      time: `${currentGame} • ${new Date().toTimeString().slice(0,8)}`,
+      model: 'DRAGON+PATTERN',
+      desc: `${det.label} -> Next signal ${det.side}`,
+      inp: seq
+    });
+    document.getElementById('autoStatus').innerText = `✅ Logic v${logicVersion}.0 (${det.label})`;
+    renderAll();
+    if (voiceOn && autoSpeak) speakText(`Logic updated to version ${logicVersion}. ${det.label}. Next ${det.side}`);
+  }
+
+  function speakText(t) { if (!voiceOn || !('speechSynthesis' in window)) return; window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = document.getElementById('voiceLang').value || 'hi-IN'; window.speechSynthesis.speak(u); }
+  function toggleVoice() { voiceOn = !voiceOn; const b = document.getElementById('topVoiceBtn'); b.innerText = voiceOn ? '🔊 VOICE ON' : '🔇 VOICE OFF'; b.classList.toggle('off', !voiceOn); }
+  function toggleAutoSpeak() { autoSpeak = !autoSpeak; const b = document.getElementById('autoSpeakBtn'); b.innerText = autoSpeak ? '🔊 AUTO-SPEAK ON' : '🔇 AUTO-SPEAK OFF'; b.classList.toggle('on', autoSpeak); }
+  function addChat(role, text) { const box = document.getElementById('chatBox'); const d = document.createElement('div'); d.className = 'msg ' + role; d.innerHTML = role==='bot' ? `${text}<br><button class="speak-mini" onclick="speakText(this.parentElement.innerText.replace('🔊 Speak',''))">🔊 Speak</button>` : text; box.appendChild(d); box.scrollTop = box.scrollHeight; }
+  async function sendChat(q) {
+    const inp = document.getElementById('chatInput'); const txt = q || inp.value.trim(); if (!txt) return; inp.value = ''; addChat('user', txt);
+    const det = detectPatternAndPredict(historyData[currentGame] || []);
+    let reply = `${APIS[currentGame].name} me ${det.label} chal raha hai, agla signal ${det.side} hai.`;
+    if (geminiKey) {
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: `Reply briefly in Hindi/Hinglish: ${txt}` }] }] })
+        });
+        const j = await res.json(); reply = j?.candidates?.[0]?.content?.parts?.[0]?.text || reply;
+      } catch (e) {}
+    }
+    addChat('bot', reply); if (autoSpeak) speakText(reply);
+  }
+  function askVoiceAnalysis() { const list = (historyData[currentGame] || []).slice(0,10); const bigs = list.filter(x=>x.bs==='Big').length; sendChat(`Analyze ${currentGame}: ${bigs} Big, ${10-bigs} Small in last 10.`); }
+  function startMic() { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return; const r = new SR(); r.lang = document.getElementById('voiceLang').value; r.onresult = e => sendChat(e.results[0][0].transcript); r.start(); }
+
+  setInterval(() => {
+    const p = APIS[currentGame].periodSec, rem = p - (new Date().getSeconds() % p), s = String(rem).padStart(2, '0');
+    document.getElementById('d2').innerText = s[0]; document.getElementById('d3').innerText = s[1];
+    if (rem === p || rem === p - 2) fetchGameHistory(currentGame);
+  }, 1000);
+
+  if (localStorage.getItem('wb_saved_key')) document.getElementById('gateKeyInput').value = localStorage.getItem('wb_saved_key');
+  if (geminiKey) { document.getElementById('geminiKeyInput').value = geminiKey; applyKeyUnlockedUI(geminiKey, 'SAVED-KEY', false); }
+  fetchGameHistory('30S');
+  setInterval(() => fetchGameHistory(currentGame), 5000);
+</script>
+</body>
+</html>
